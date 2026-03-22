@@ -1,17 +1,17 @@
 package ru.nsu.fit.g23210.lunkova.MainWindow;
 
 import ru.nsu.fit.g23210.lunkova.Filter.BlackWhiteFilter;
+import ru.nsu.fit.g23210.lunkova.Filter.SmoothFilter;
 import ru.nsu.fit.g23210.lunkova.Filter.Filter;
 import ru.nsu.fit.g23210.lunkova.Filter.NegativeFilter;
 import ru.nsu.fit.g23210.lunkova.MainWindow.Button.ToolButton;
 import ru.nsu.fit.g23210.lunkova.MainWindow.Button.ToolToggleButton;
+import ru.nsu.fit.g23210.lunkova.MainWindow.Dialogs.SmoothingDialog;
 
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -22,6 +22,9 @@ public class ICGFilterApp extends JFrame {
     private BufferedImage currentImage;
     private boolean applyToOriginal = true;
     private boolean actualSizeMode = true;
+
+    private int lastSmoothingSize = 3;
+
 
     private JLabel imageLabel;
     private JScrollPane scrollPane;
@@ -90,11 +93,12 @@ public class ICGFilterApp extends JFrame {
                 if (tool.equals("Негатив")) {
                     applyFilter(new NegativeFilter());
 
-                }
-               else if (tool.equals("Черно-белое")) {
+                } else if (tool.equals("Черно-белое")) {
                     applyFilter(new BlackWhiteFilter());
+                } else if(tool.equals("Сглаживание")) {
+                    applyFilter(new SmoothFilter());
                 }
-                    else {
+                else {
                     JOptionPane.showMessageDialog(this,
                             "Инструмент \"" + tool + "\" еще не готов",
                             "Информация", JOptionPane.INFORMATION_MESSAGE);
@@ -187,11 +191,18 @@ public class ICGFilterApp extends JFrame {
         negative.addActionListener(e -> applyFilter(new NegativeFilter()));
         toolPanel.add(negative);
         toolPanel.add(Box.createVerticalStrut(3));
+
+        JButton smoothButton = new ToolButton("src/main/resources/smooth.png", "Сглаживание", 32, 32);
+        smoothButton.addActionListener(e -> applySmoothingFilter());  // Вызываем наш метод
+        toolPanel.add(smoothButton);
+        toolPanel.add(Box.createVerticalStrut(3));
+
+
         // пока что  заглушки
         String[][] basicTools = {
-                {"smooth.png", "Сглаживание"},
                 {"sharp.png", "Резкость"},
-                {"emboss.png", "Тиснение"}
+                {"emboss.png", "Тиснение"},
+
         };
 
         for (String[] tool : basicTools) {
@@ -299,7 +310,6 @@ public class ICGFilterApp extends JFrame {
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setDialogTitle("Выберите изображение");
 
-        // Фильтр для изображений
         FileNameExtensionFilter filter = new FileNameExtensionFilter(
                 "Изображения (PNG, JPEG, BMP, GIF)", "png", "jpg", "jpeg", "bmp", "gif"
         );
@@ -385,11 +395,58 @@ public class ICGFilterApp extends JFrame {
             return;
         }
 
-
         BufferedImage input = applyToOriginal ? originalImage : currentImage;
         currentImage = filter.apply(input);
 
         updateImageDisplay();
+    }
+
+    private void applySmoothingFilter() {
+        if (originalImage == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Сначала загрузите изображение",
+                    "Предупреждение", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        SmoothingDialog dialog = new SmoothingDialog(this, lastSmoothingSize);
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+            int selectedSize = dialog.getSelectedSize();
+            lastSmoothingSize = selectedSize; //для следующего раза!
+
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+                @Override
+                protected BufferedImage doInBackground() throws Exception {
+
+                    BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                    SmoothFilter smoothFilter = new SmoothFilter(selectedSize);
+                    return smoothFilter.apply(input);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        BufferedImage result = get();
+                        currentImage = result;
+                        updateImageDisplay();
+                        setCursor(Cursor.getDefaultCursor());
+//                        setTitle(getTitle() + " - Сглаживание применено");
+                    } catch (Exception e) {
+                        setCursor(Cursor.getDefaultCursor());
+                        JOptionPane.showMessageDialog(ICGFilterApp.this,
+                                "Ошибка при применении фильтра: " + e.getMessage(),
+                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                        e.printStackTrace();
+                    }
+                }
+            };
+
+            worker.execute();
+        }
     }
 
     private void updateImageDisplay() {
@@ -454,7 +511,6 @@ public class ICGFilterApp extends JFrame {
                         "Группа: 23210\n\n";
 
 
-
         JOptionPane.showMessageDialog(this,
                 message,
                 "О программе",
@@ -475,7 +531,7 @@ public class ICGFilterApp extends JFrame {
         try {
 
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-           // UIManager.setLookAndFeel("javax.swing.plaf.metal.MetalLookAndFeel");
+            // UIManager.setLookAndFeel("javax.swing.plaf.metal.MetalLookAndFeel");
             //UIManager.setLookAndFeel("com.apple.laf.AquaLookAndFeel");
 
 

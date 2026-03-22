@@ -3,7 +3,7 @@ package ru.nsu.fit.g23210.lunkova.Filter;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 
-public class NegativeFilter  implements Filter{
+public class NegativeFilter implements Filter {
     @Override
     public BufferedImage apply(BufferedImage input) {
         int width = input.getWidth();
