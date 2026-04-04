@@ -72,7 +72,7 @@ public class SmoothFilter implements Filter {
 
         for (int i = 0; i < windowSize; ++i) {
             for (int j = 0; j < windowSize; ++j) {
-                int x = i - center; //расстояние от центра
+                int x = i - center;
                 int y = j - center;
                 weightsInMatrix[i][j] = Math.exp(-(x * x + y * y) / (2 * sigma * sigma));
                 sum += weightsInMatrix[i][j];

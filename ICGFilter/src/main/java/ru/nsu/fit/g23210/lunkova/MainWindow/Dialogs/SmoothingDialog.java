@@ -13,6 +13,9 @@ public class SmoothingDialog extends JDialog {
     private int selectedSize = 3;
     private boolean confirmed = false;
 
+    private boolean updatingFromSlider = false;
+    private boolean updatingFromSpinner = false;
+
     public SmoothingDialog(JFrame parent, int defaultValue) {
         super(parent, "Сглаживающий фильтр", true);
 
@@ -20,9 +23,24 @@ public class SmoothingDialog extends JDialog {
 
         setLayout(new BorderLayout());
 
-        JPanel paramsPanel = new JPanel(new GridBagLayout());
-        paramsPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-        paramsPanel.setBackground(Color.WHITE);
+        JPanel mainPanel = new JPanel();
+        mainPanel.setLayout(new BoxLayout(mainPanel, BoxLayout.Y_AXIS));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        mainPanel.setBackground(Color.WHITE);
+
+        JLabel descriptionLabel = new JLabel(
+                "<html><h3>Сглаживающий фильтр</h3>" +
+                        "<p>Уменьшает шум и сглаживает резкие переходы на изображении.</p>" +
+                        "<p>* Используется Гауссово сглаживание<br>" +
+                        "* Больший размер окна = более сильное размытие</p>" +
+                        "</html>"
+        );
+        descriptionLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        mainPanel.add(descriptionLabel);
+        mainPanel.add(Box.createVerticalStrut(20));
+
+        JPanel sizePanel = new JPanel(new GridBagLayout());
+        sizePanel.setBackground(Color.WHITE);
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(5, 5, 5, 5);
@@ -30,33 +48,67 @@ public class SmoothingDialog extends JDialog {
         gbc.gridx = 0;
         gbc.gridy = 0;
         gbc.anchor = GridBagConstraints.WEST;
-        paramsPanel.add(new JLabel("Размер окна (нечетное число от 3 до 11):"), gbc);
+        sizePanel.add(new JLabel("Размер окна (нечетное число от 3 до 11):"), gbc);
 
-        sizeSlider = new JSlider(3, 11, defaultValue);
-        sizeSlider.setMajorTickSpacing(2);
-        sizeSlider.setMinorTickSpacing(2);
-        sizeSlider.setSnapToTicks(true);
+        // Слайдер для размера окна (только нечетные значения: 3,5,7,9,11)
+        int sliderValue = (defaultValue - 1) / 2; // Преобразуем: 3->1, 5->2, 7->3, 9->4, 11->5
+        sizeSlider = new JSlider(1, 5, sliderValue);
+        sizeSlider.setMajorTickSpacing(1);
+        sizeSlider.setMinorTickSpacing(1);
         sizeSlider.setPaintTicks(true);
         sizeSlider.setPaintLabels(true);
+        sizeSlider.setSnapToTicks(true);
 
+        // Настройка меток для слайдера
         java.util.Hashtable<Integer, JLabel> labelTable = new java.util.Hashtable<>();
-        for (int i = 3; i <= 11; i += 2) {
-            labelTable.put(i, new JLabel(String.valueOf(i) + "x" + String.valueOf(i)));
-        }
+        labelTable.put(1, new JLabel("3"));
+        labelTable.put(2, new JLabel("5"));
+        labelTable.put(3, new JLabel("7"));
+        labelTable.put(4, new JLabel("9"));
+        labelTable.put(5, new JLabel("11"));
         sizeSlider.setLabelTable(labelTable);
 
         gbc.gridx = 1;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        paramsPanel.add(sizeSlider, gbc);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        sizePanel.add(sizeSlider, gbc);
 
-        SpinnerNumberModel spinnerModel = new SpinnerNumberModel(defaultValue, 1, 20, 1);
+        // Спиннер с ограничениями
+        SpinnerNumberModel spinnerModel = new SpinnerNumberModel(defaultValue, 3, 11, 1);
         sizeSpinner = new JSpinner(spinnerModel);
+
+        // Настраиваем редактор для ручного ввода
+        JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) sizeSpinner.getEditor();
+        editor.getTextField().setColumns(5);
+
+        // Добавляем валидатор для проверки ввода
+        editor.getTextField().setInputVerifier(new InputVerifier() {
+            @Override
+            public boolean verify(JComponent input) {
+                JTextField textField = (JTextField) input;
+                try {
+                    int value = Integer.parseInt(textField.getText());
+                    return value >= 3 && value <= 11 && value % 2 != 0;
+                } catch (NumberFormatException e) {
+                    return false;
+                }
+            }
+
+            @Override
+            public boolean shouldYieldFocus(JComponent input) {
+                boolean valid = verify(input);
+                if (!valid) {
+                    showWarning("Пожалуйста, введите нечетное число от 3 до 11");
+                    ((JTextField) input).setText(String.valueOf(selectedSize));
+                }
+                return valid;
+            }
+        });
 
         gbc.gridx = 2;
         gbc.weightx = 0;
         gbc.fill = GridBagConstraints.NONE;
-        paramsPanel.add(sizeSpinner, gbc);
+        sizePanel.add(sizeSpinner, gbc);
 
         gbc.gridx = 0;
         gbc.gridy = 1;
@@ -65,53 +117,34 @@ public class SmoothingDialog extends JDialog {
         JLabel infoLabel = new JLabel(
                 "<html><small>" +
                         "• Допустимые значения: 3, 5, 7, 9, 11 (только нечетные числа)<br>" +
-                        "• Используется Гауссово сглаживание<br>" +
-                        "</small></html>"
+                        "• Больший размер окна дает более сильное размытие<br>" +
+                        "• Чем больше размер, тем больше времени требуется на обработку</small></html>"
         );
         infoLabel.setForeground(Color.GRAY);
-        paramsPanel.add(infoLabel, gbc);
+        sizePanel.add(infoLabel, gbc);
 
-        sizeSlider.addChangeListener(e -> {
-            if (!sizeSlider.getValueIsAdjusting()) {
-                int value = sizeSlider.getValue();
-                if (value % 2 == 0) {
-                    value = value + 1;
-                    sizeSlider.setValue(value);
-                }
-                sizeSpinner.setValue(value);
-                selectedSize = value;
-            }
-        });
+        mainPanel.add(sizePanel);
+        mainPanel.add(Box.createVerticalStrut(20));
 
+        JLabel noteLabel = new JLabel(
+                "<html><small>Рекомендация: для легкого сглаживания используйте размер 3 или 5,<br>" +
+                        "для сильного размытия - 9 или 11.</small></html>"
+        );
+        noteLabel.setForeground(Color.GRAY);
+        noteLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        mainPanel.add(noteLabel);
+
+        mainPanel.add(Box.createVerticalStrut(20));
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
         buttonPanel.setBackground(Color.WHITE);
-        buttonPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
 
         okButton = new JButton("Применить");
         okButton.addActionListener(e -> {
-            int value;
-            try {
-                value = Integer.parseInt(((JSpinner.DefaultEditor) sizeSpinner.getEditor()).getTextField().getText());
-            } catch (NumberFormatException ex) {
-                showWarning("Пожалуйста, введите числовое значение от 3 до 11");
-                return;
+            if (validateAndApply()) {
+                confirmed = true;
+                dispose();
             }
-
-            if (value < 3 || value > 11) {
-                showWarning("Размер окна должен быть от 3 до 11!\nПожалуйста, введите значение от 3 до 11.");
-                return;
-            }
-
-            if (value % 2 == 0) {
-                showWarning("Размер окна должен быть нечетным!\nПожалуйста, введите нечетное число (3, 5, 7, 9 или 11).");
-                return;
-            }
-
-
-            selectedSize = value;
-            confirmed = true;
-            dispose();
         });
 
         cancelButton = new JButton("Отмена");
@@ -123,12 +156,85 @@ public class SmoothingDialog extends JDialog {
         buttonPanel.add(okButton);
         buttonPanel.add(cancelButton);
 
-        add(paramsPanel, BorderLayout.CENTER);
-        add(buttonPanel, BorderLayout.SOUTH);
+        mainPanel.add(buttonPanel);
 
+        add(mainPanel, BorderLayout.CENTER);
+
+        // Слушатель для слайдера
+        sizeSlider.addChangeListener(e -> {
+            if (!updatingFromSpinner && !sizeSlider.getValueIsAdjusting()) {
+                updatingFromSlider = true;
+                int sliderPos = sizeSlider.getValue();
+                // Преобразуем позицию слайдера в размер окна: 1->3, 2->5, 3->7, 4->9, 5->11
+                int windowSize = sliderPos * 2 + 1;
+                sizeSpinner.setValue(windowSize);
+                updatingFromSlider = false;
+            }
+        });
+
+        // Слушатель для спиннера
+        sizeSpinner.addChangeListener(e -> {
+            if (!updatingFromSlider) {
+                updatingFromSpinner = true;
+                try {
+                    int value = (Integer) sizeSpinner.getValue();
+
+                    if (value >= 3 && value <= 11 && value % 2 != 0) {
+                        // Преобразуем размер окна в позицию слайдера: 3->1, 5->2, 7->3, 9->4, 11->5
+                        int sliderPos = (value - 1) / 2;
+                        sizeSlider.setValue(sliderPos);
+                        selectedSize = value;
+                    } else {
+                        // Если значение нечетное, но в диапазоне - корректируем до ближайшего нечетного
+                        if (value >= 3 && value <= 11) {
+                            int correctedValue = value % 2 == 0 ? value + 1 : value;
+                            if (correctedValue > 11) correctedValue = 11;
+                            sizeSpinner.setValue(correctedValue);
+                            showWarning("Размер окна должен быть нечетным! Установлено значение: " + correctedValue);
+                        } else {
+                            // Возвращаем предыдущее корректное значение
+                            sizeSpinner.setValue(selectedSize);
+                            showWarning("Размер окна должен быть в диапазоне от 3 до 11 и нечетным!");
+                        }
+                    }
+                } catch (Exception ex) {
+                    sizeSpinner.setValue(selectedSize);
+                    showWarning("Пожалуйста, введите целое число от 3 до 11");
+                }
+                updatingFromSpinner = false;
+            }
+        });
+
+        setPreferredSize(new Dimension(700, 550));
         pack();
         setLocationRelativeTo(parent);
         setResizable(false);
+    }
+
+    private boolean validateAndApply() {
+        int size;
+
+        try {
+            size = (Integer) sizeSpinner.getValue();
+        } catch (Exception ex) {
+            showWarning("Пожалуйста, введите целое число от 3 до 11");
+            return false;
+        }
+
+        // Проверяем, что число в диапазоне
+        if (size < 3 || size > 11) {
+            showWarning("Размер окна должен быть в диапазоне от 3 до 11!");
+            return false;
+        }
+
+        // Проверяем, что число нечетное
+        if (size % 2 == 0) {
+            showWarning("Размер окна должен быть нечетным!\nПожалуйста, выберите нечетное число (3, 5, 7, 9 или 11).");
+            return false;
+        }
+
+        selectedSize = size;
+        return true;
     }
 
     private void showWarning(String message) {

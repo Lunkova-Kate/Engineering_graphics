@@ -1,17 +1,17 @@
 package ru.nsu.fit.g23210.lunkova.MainWindow;
 
-import ru.nsu.fit.g23210.lunkova.Filter.BlackWhiteFilter;
-import ru.nsu.fit.g23210.lunkova.Filter.SmoothFilter;
-import ru.nsu.fit.g23210.lunkova.Filter.Filter;
-import ru.nsu.fit.g23210.lunkova.Filter.NegativeFilter;
+import ru.nsu.fit.g23210.lunkova.Filter.*;
 import ru.nsu.fit.g23210.lunkova.MainWindow.Button.ToolButton;
 import ru.nsu.fit.g23210.lunkova.MainWindow.Button.ToolToggleButton;
-import ru.nsu.fit.g23210.lunkova.MainWindow.Dialogs.SmoothingDialog;
+import ru.nsu.fit.g23210.lunkova.MainWindow.Dialogs.*;
+import ru.nsu.fit.g23210.lunkova.MainWindow.Settings.ImageScaler;
+import ru.nsu.fit.g23210.lunkova.MainWindow.Settings.InterpolationSettings;
 
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 
+import java.awt.event.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -20,17 +20,49 @@ import javax.imageio.ImageIO;
 public class ICGFilterApp extends JFrame {
     private BufferedImage originalImage;
     private BufferedImage currentImage;
+
+
+    private BufferedImage processedImage;
+    boolean showingOriginal = false;
+
     private boolean applyToOriginal = true;
     private boolean actualSizeMode = true;
 
     private int lastSmoothingSize = 3;
 
+    private int lastFloydRed = 2;
+    private int lastFloydGreen = 2;
+    private int lastFloydBlue = 2;
 
+    private int lastOrderedRed = 2;
+    private int lastOrderedGreen = 2;
+    private int lastOrderedBlue = 2;
+
+    private double lastGammaValue = 1.0;
     private JLabel imageLabel;
     private JScrollPane scrollPane;
     private JToggleButton viewModeButton;
     private JCheckBoxMenuItem viewModeMenuItem;
     private JCheckBox applyOriginalCheck;
+
+    private InterpolationSettings interpolationSettings;
+    private float lastSharpeningStrength = 1.0f;
+
+
+    private EmbossFilter.Direction lastEmbossDirection = EmbossFilter.Direction.NORTHWEST;
+    private float lastEmbossIntensity = 1.0f;
+
+    private EdgeDetectionFilter.Operator lastEdgeOperator = EdgeDetectionFilter.Operator.SOBEL;
+    private int lastEdgeThreshold = 30;
+
+    private int lastGlassBlockSize = 10;
+    private float lastGlassIntensity = 1.0f;
+
+
+    private int lastWatercolorBrushSize = 5;
+    private float lastWatercolorIntensity = 1.0f;
+
+    private double lastRotationAngle = 0;
 
     public ICGFilterApp() {
         setTitle("ICGFilter");
@@ -40,6 +72,8 @@ public class ICGFilterApp extends JFrame {
         setLocationRelativeTo(null);
 
         getContentPane().setBackground(Color.WHITE);
+        interpolationSettings = new InterpolationSettings();
+
 
         createMenuBar();
         createTopPanel();
@@ -82,7 +116,21 @@ public class ICGFilterApp extends JFrame {
         viewMenu.add(viewModeMenuItem);
 
         menuBar.add(viewMenu);
+        viewMenu.addSeparator();
 
+        JMenuItem interpolationItem = new JMenuItem("Настройки интерполяции...");
+        interpolationItem.addActionListener(e -> openInterpolationSettings());
+        viewMenu.add(interpolationItem);
+
+
+        viewMenu.addSeparator();
+
+        JMenuItem toggleOriginalItem = new JMenuItem("Показать оригинал/результат");
+        toggleOriginalItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK));
+        toggleOriginalItem.addActionListener(e -> toggleImageDisplay());
+        viewMenu.add(toggleOriginalItem);
+
+        menuBar.add(viewMenu);
         JMenu toolsMenu = new JMenu("Инструменты");
 
 
@@ -95,8 +143,33 @@ public class ICGFilterApp extends JFrame {
 
                 } else if (tool.equals("Черно-белое")) {
                     applyFilter(new BlackWhiteFilter());
-                } else if(tool.equals("Сглаживание")) {
+                } else if (tool.equals("Сглаживание")) {
                     applyFilter(new SmoothFilter());
+                } else if (tool.equals("Дизеринг Флойда-Стейнберга")) {
+                    applyFilter(new FloydSteinbergFilter());
+                }
+                else if (tool.equals("Упоряжоченный Дизеринг")) {
+                    applyFilter(new OrderedDitheringFilter());
+                } else if(tool.equals("Гамма-коррекция")) {
+                    applyFilter(new GammaFilter());
+                }
+                else if(tool.equals("Повышение резкости")) {
+                    applyFilter(new SharpeningFilter());
+                }
+                else if (tool.equals("Тиснение")) {
+                    applyFilter(new EmbossFilter());
+                }
+                else if (tool.equals("Эффект стекла")) {
+                    applyFilter(new GlassFilter());
+                }
+                else if (tool.equals("Границы (Робертс/Собель)")) {
+                    applyFilter(new EdgeDetectionFilter());
+                }
+                else if (tool.equals("Акварелизация")) {
+                    applyFilter(new WatercolorFilter());
+                }
+                else if (tool.equals("Поворот")) {
+                    applyFilter(new RotationFilter());
                 }
                 else {
                     JOptionPane.showMessageDialog(this,
@@ -193,29 +266,25 @@ public class ICGFilterApp extends JFrame {
         toolPanel.add(Box.createVerticalStrut(3));
 
         JButton smoothButton = new ToolButton("src/main/resources/smooth.png", "Сглаживание", 32, 32);
-        smoothButton.addActionListener(e -> applySmoothingFilter());  // Вызываем наш метод
+        smoothButton.addActionListener(e -> applySmoothingFilter());
         toolPanel.add(smoothButton);
         toolPanel.add(Box.createVerticalStrut(3));
 
 
-        // пока что  заглушки
-        String[][] basicTools = {
-                {"sharp.png", "Резкость"},
-                {"emboss.png", "Тиснение"},
+        JButton sharpButton = new ToolButton("src/main/resources/sharp.png",
+                "Повышение резкости", 32, 32);
+        sharpButton.addActionListener(e -> applySharpeningFilter());
+        toolPanel.add(sharpButton);
+        toolPanel.add(Box.createVerticalStrut(3));
 
-        };
 
-        for (String[] tool : basicTools) {
-            JButton btn = new ToolButton("src/main/resources/" + tool[0], tool[1], 32, 32);
-            btn.addActionListener(e ->
-                    JOptionPane.showMessageDialog(this,
-                            tool[1] + " в разработке",
-                            "Информация",
-                            JOptionPane.INFORMATION_MESSAGE)
-            );
-            toolPanel.add(btn);
-            toolPanel.add(Box.createVerticalStrut(3));
-        }
+        JButton embossButton = new ToolButton("src/main/resources/emboss.png",
+                "Тиснение", 32, 32);
+        embossButton.addActionListener(e -> applyEmbossFilter());
+        toolPanel.add(embossButton);
+        toolPanel.add(Box.createVerticalStrut(3));
+
+
 
         toolPanel.add(Box.createVerticalStrut(10));
         toolPanel.add(createSeparator());
@@ -225,27 +294,49 @@ public class ICGFilterApp extends JFrame {
         toolPanel.add(createSectionLabel("ДОПОЛНИТЕЛЬНО"));
         toolPanel.add(Box.createVerticalStrut(5));
 
-        String[][] advancedTools = {
-                {"rotate.png", "Поворот"},
-                {"gamma.png", "Гамма-коррекция"},
-                {"edges.png", "Границы (Робертс/Собель)"},
-                {"floyd.png", "Дизеринг Флойда-Стейнберга"},
-                {"ordered.png", "Упорядоченный дизеринг"},
-                {"watercolor.png", "Акварелизация"},
-                {"glass.png", "Эффект стекла"}
-        };
+        JButton floydButton = new ToolButton("src/main/resources/floyd.png",
+                "Дизеринг Флойда-Стейнберга", 32, 32);
+        floydButton.addActionListener(e -> applyFloydSteinberg());
+        toolPanel.add(floydButton);
+        toolPanel.add(Box.createVerticalStrut(3));
 
-        for (String[] tool : advancedTools) {
-            JButton btn = new ToolButton("src/main/resources/" + tool[0], tool[1], 32, 32);
-            btn.addActionListener(e ->
-                    JOptionPane.showMessageDialog(this,
-                            tool[1] + " в разработке",
-                            "Информация",
-                            JOptionPane.INFORMATION_MESSAGE)
-            );
-            toolPanel.add(btn);
-            toolPanel.add(Box.createVerticalStrut(3));
-        }
+        JButton ordered = new ToolButton("src/main/resources/ordered.png", "Упорядоченный Дизеринг" ,32,32);
+               ordered.addActionListener(e -> applyOrderedDithering());
+        toolPanel.add(ordered);
+        toolPanel.add(Box.createVerticalStrut(3));
+
+
+        JButton gammaButton = new ToolButton("src/main/resources/gamma.png",
+                "Гамма-коррекция", 32, 32);
+        gammaButton.addActionListener(e -> applyGammaCorrection());
+        toolPanel.add(gammaButton);
+        toolPanel.add(Box.createVerticalStrut(3));
+
+
+        JButton edgesButton = new ToolButton("src/main/resources/edges.png",
+                "Границы (Робертс/Собель)", 32, 32);
+        edgesButton.addActionListener(e -> applyEdgeDetection());
+        toolPanel.add(edgesButton);
+        toolPanel.add(Box.createVerticalStrut(3));
+
+        JButton glassButton = new ToolButton("src/main/resources/glass.png",
+                "Эффект стекла", 32, 32);
+        glassButton.addActionListener(e -> applyGlassEffect());
+        toolPanel.add(glassButton);
+        toolPanel.add(Box.createVerticalStrut(3));
+
+
+        JButton watercolorButton = new ToolButton("src/main/resources/watercolor.png",
+                "Акварелизация", 32, 32);
+        watercolorButton.addActionListener(e -> applyWatercolorEffect());
+        toolPanel.add(watercolorButton);
+        toolPanel.add(Box.createVerticalStrut(3));
+
+        JButton rotateButton = new ToolButton("src/main/resources/rotate.png",
+                "Поворот изображения", 32, 32);
+        rotateButton.addActionListener(e -> applyRotation());
+        toolPanel.add(rotateButton);
+        toolPanel.add(Box.createVerticalStrut(3));
 
         toolPanel.add(Box.createVerticalGlue());
 
@@ -281,19 +372,90 @@ public class ICGFilterApp extends JFrame {
         viewerContainer.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
         viewerContainer.setBackground(Color.WHITE);
 
-
         imageLabel = new JLabel();
         imageLabel.setHorizontalAlignment(JLabel.CENTER);
         imageLabel.setVerticalAlignment(JLabel.CENTER);
         imageLabel.setBackground(Color.WHITE);
         imageLabel.setOpaque(true);
 
-
         imageLabel.setText("Загрузите изображение");
         imageLabel.setFont(new Font("Arial", Font.ITALIC, 18));
         imageLabel.setForeground(Color.GRAY);
-
         imageLabel.setBorder(BorderFactory.createDashedBorder(Color.GRAY, 4, 4));
+
+        imageLabel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (originalImage != null && processedImage != null) {
+                    toggleImageDisplay();
+                }
+            }
+
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                if (originalImage != null && processedImage != null) {
+                    setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                }
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                setCursor(Cursor.getDefaultCursor());
+            }
+        });
+
+
+        class DragInfo {
+            int lastX;
+            int lastY;
+            boolean dragging = false;
+        }
+        DragInfo dragInfo = new DragInfo();
+
+        imageLabel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                if (originalImage != null) {
+                    dragInfo.lastX = e.getX();
+                    dragInfo.lastY = e.getY();
+                    dragInfo.dragging = true;
+                    setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                dragInfo.dragging = false;
+                setCursor(Cursor.getDefaultCursor());
+            }
+        });
+
+        imageLabel.addMouseMotionListener(new MouseMotionAdapter() {
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (dragInfo.dragging && originalImage != null) {
+                    int dx = e.getX() - dragInfo.lastX;
+                    int dy = e.getY() - dragInfo.lastY;
+
+
+                    JViewport viewport = scrollPane.getViewport();
+                    Point viewPosition = viewport.getViewPosition();
+
+
+                    int newX = viewPosition.x - dx;
+                    int newY = viewPosition.y - dy;
+
+
+                    newX = Math.max(0, Math.min(newX, imageLabel.getWidth() - viewport.getWidth()));
+                    newY = Math.max(0, Math.min(newY, imageLabel.getHeight() - viewport.getHeight()));
+
+                    viewport.setViewPosition(new Point(newX, newY));
+
+                    dragInfo.lastX = e.getX();
+                    dragInfo.lastY = e.getY();
+                }
+            }
+        });
 
         scrollPane = new JScrollPane(imageLabel);
         scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
@@ -305,6 +467,22 @@ public class ICGFilterApp extends JFrame {
         add(viewerContainer, BorderLayout.CENTER);
     }
 
+
+    private void toggleImageDisplay() {
+        if (originalImage == null || processedImage == null) return;
+
+        showingOriginal = !showingOriginal;
+
+        if (showingOriginal) {
+            currentImage = originalImage;
+            setTitle(getTitle().replace(" - результат", "") + " - оригинал");
+        } else {
+            currentImage = processedImage;
+            setTitle(getTitle().replace(" - оригинал", "") + " - результат");
+        }
+
+        updateImageDisplay();
+    }
 
     private void openImage() {
         JFileChooser fileChooser = new JFileChooser();
@@ -331,6 +509,9 @@ public class ICGFilterApp extends JFrame {
                 }
                 originalImage = image;
                 currentImage = image;
+                processedImage = image;
+                showingOriginal = false;
+
                 updateImageDisplay();
 
                 if (imageLabel.getText() != null) {
@@ -387,6 +568,26 @@ public class ICGFilterApp extends JFrame {
         }
     }
 
+
+    private void openInterpolationSettings() {
+        InterpolationDialog dialog = new InterpolationDialog(this, interpolationSettings);
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+
+            ImageScaler.InterpolationType newType = dialog.getSelectedType();
+            interpolationSettings.setCurrentType(newType);
+
+            if (!actualSizeMode && currentImage != null) {
+                updateImageDisplay();
+            }
+
+            JOptionPane.showMessageDialog(this,
+                    "Интерполяция изменена на: " + interpolationSettings.getDisplayName(),
+                    "Настройки", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
     private void applyFilter(Filter filter) {
         if (originalImage == null) {
             JOptionPane.showMessageDialog(this,
@@ -395,10 +596,40 @@ public class ICGFilterApp extends JFrame {
             return;
         }
 
-        BufferedImage input = applyToOriginal ? originalImage : currentImage;
-        currentImage = filter.apply(input);
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 
-        updateImageDisplay();
+        SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+            @Override
+            protected BufferedImage doInBackground() throws Exception {
+                BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                return filter.apply(input);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    BufferedImage result = get();
+
+
+                    processedImage = result;
+                    currentImage = result;
+                    showingOriginal = false;
+
+                    updateImageDisplay();
+
+                    setCursor(Cursor.getDefaultCursor());
+
+                } catch (Exception e) {
+                    setCursor(Cursor.getDefaultCursor());
+                    JOptionPane.showMessageDialog(ICGFilterApp.this,
+                            "Ошибка при применении фильтра: " + e.getMessage(),
+                            "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    e.printStackTrace();
+                }
+            }
+        };
+
+        worker.execute();
     }
 
     private void applySmoothingFilter() {
@@ -414,7 +645,7 @@ public class ICGFilterApp extends JFrame {
 
         if (dialog.isConfirmed()) {
             int selectedSize = dialog.getSelectedSize();
-            lastSmoothingSize = selectedSize; //для следующего раза!
+            lastSmoothingSize = selectedSize;
 
             setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 
@@ -431,10 +662,11 @@ public class ICGFilterApp extends JFrame {
                 protected void done() {
                     try {
                         BufferedImage result = get();
+                        processedImage = result;
                         currentImage = result;
+                        showingOriginal = false;
                         updateImageDisplay();
                         setCursor(Cursor.getDefaultCursor());
-//                        setTitle(getTitle() + " - Сглаживание применено");
                     } catch (Exception e) {
                         setCursor(Cursor.getDefaultCursor());
                         JOptionPane.showMessageDialog(ICGFilterApp.this,
@@ -449,6 +681,162 @@ public class ICGFilterApp extends JFrame {
         }
     }
 
+    /**
+     * Применение гамма-коррекции с диалогом
+     */
+    private void applyGammaCorrection() {
+        if (originalImage == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Сначала загрузите изображение",
+                    "Предупреждение", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        GammaDialog dialog = new GammaDialog(this, lastGammaValue);
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+            double gamma = dialog.getGammaValue();
+            lastGammaValue = gamma;
+
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+                @Override
+                protected BufferedImage doInBackground() throws Exception {
+                    BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                    GammaFilter filter = new GammaFilter(gamma);
+                    return filter.apply(input);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        BufferedImage result = get();
+                        processedImage = result;
+                        currentImage = result;
+                        showingOriginal = false;
+                        updateImageDisplay();
+                        setCursor(Cursor.getDefaultCursor());
+                    } catch (Exception e) {
+                        setCursor(Cursor.getDefaultCursor());
+                        JOptionPane.showMessageDialog(ICGFilterApp.this,
+                                "Ошибка: " + e.getMessage(),
+                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        }
+    }
+
+    /**
+     * Применение фильтра повышения резкости с диалогом
+     */
+    private void applySharpeningFilter() {
+        if (originalImage == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Сначала загрузите изображение",
+                    "Предупреждение", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        SharpeningDialog dialog = new SharpeningDialog(this, lastSharpeningStrength);
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+            float strength = dialog.getStrengthValue();
+            lastSharpeningStrength = strength;
+
+
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+                @Override
+                protected BufferedImage doInBackground() throws Exception {
+                    BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                    SharpeningFilter filter = new SharpeningFilter(strength);
+                    return filter.apply(input);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        BufferedImage result = get();
+                        processedImage = result;
+                        currentImage = result;
+                        showingOriginal = false;
+                        updateImageDisplay();
+                        setCursor(Cursor.getDefaultCursor());
+                    } catch (Exception e) {
+                        setCursor(Cursor.getDefaultCursor());
+                        JOptionPane.showMessageDialog(ICGFilterApp.this,
+                                "Ошибка: " + e.getMessage(),
+                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        }
+    }
+
+    private void applyFloydSteinberg() {
+        if (originalImage == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Сначала загрузите изображение",
+                    "Предупреждение", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        FloydSteinbergDialog dialog = new FloydSteinbergDialog(
+                this, lastFloydRed, lastFloydGreen, lastFloydBlue
+        );
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+            int redLevels = dialog.getRedLevels();
+            int greenLevels = dialog.getGreenLevels();
+            int blueLevels = dialog.getBlueLevels();
+
+            lastFloydRed = redLevels;
+            lastFloydGreen = greenLevels;
+            lastFloydBlue = blueLevels;
+
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+                @Override
+                protected BufferedImage doInBackground() throws Exception {
+                    BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                    FloydSteinbergFilter filter = new FloydSteinbergFilter(
+                            redLevels, greenLevels, blueLevels
+                    );
+                    return filter.apply(input);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        BufferedImage result = get();
+
+                        processedImage = result;
+                        currentImage = result;
+                        showingOriginal = false;
+
+                        updateImageDisplay();
+                        setCursor(Cursor.getDefaultCursor());
+                    } catch (Exception e) {
+                        setCursor(Cursor.getDefaultCursor());
+                        JOptionPane.showMessageDialog(ICGFilterApp.this,
+                                "Ошибка: " + e.getMessage(),
+                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        }
+    }
+
     private void updateImageDisplay() {
         if (currentImage == null) return;
 
@@ -457,7 +845,6 @@ public class ICGFilterApp extends JFrame {
             imageLabel.setIcon(new ImageIcon(currentImage));
             imageLabel.setSize(currentImage.getWidth(), currentImage.getHeight());
         } else {
-
             Dimension viewSize = scrollPane.getViewport().getSize();
 
             if (viewSize.width > 0 && viewSize.height > 0) {
@@ -471,9 +858,16 @@ public class ICGFilterApp extends JFrame {
                 int newWidth = (int) (imgWidth * scale);
                 int newHeight = (int) (imgHeight * scale);
 
-                Image scaledImage = currentImage.getScaledInstance(
-                        newWidth, newHeight, Image.SCALE_SMOOTH);
-                imageLabel.setIcon(new ImageIcon(scaledImage));
+                if (newWidth > 0 && newHeight > 0) {
+
+                    BufferedImage scaledImage = ImageScaler.scale(
+                            currentImage, newWidth, newHeight,
+                            interpolationSettings.getCurrentType()
+                    );
+                    imageLabel.setIcon(new ImageIcon(scaledImage));
+                } else {
+                    imageLabel.setIcon(new ImageIcon(currentImage));
+                }
             } else {
                 imageLabel.setIcon(new ImageIcon(currentImage));
             }
@@ -526,6 +920,311 @@ public class ICGFilterApp extends JFrame {
         }
     }
 
+
+    private void applyWatercolorEffect() {
+        if (originalImage == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Сначала загрузите изображение",
+                    "Предупреждение", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        WatercolorDialog dialog = new WatercolorDialog(this, lastWatercolorBrushSize, lastWatercolorIntensity);
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+            int brushSize = dialog.getSelectedBrushSize();
+            float intensity = dialog.getSelectedIntensity();
+
+
+            lastWatercolorBrushSize = brushSize;
+            lastWatercolorIntensity = intensity;
+
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+                @Override
+                protected BufferedImage doInBackground() throws Exception {
+                    BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                    WatercolorFilter filter = new WatercolorFilter(intensity, brushSize);
+                    return filter.apply(input);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        BufferedImage result = get();
+                        processedImage = result;
+                        currentImage = result;
+                        showingOriginal = false;
+                        updateImageDisplay();
+                        setCursor(Cursor.getDefaultCursor());
+                    } catch (Exception e) {
+                        setCursor(Cursor.getDefaultCursor());
+                        JOptionPane.showMessageDialog(ICGFilterApp.this,
+                                "Ошибка: " + e.getMessage(),
+                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        }
+    }
+
+    private void applyGlassEffect() {
+        if (originalImage == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Сначала загрузите изображение",
+                    "Предупреждение", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        GlassDialog dialog = new GlassDialog(this, lastGlassBlockSize, lastGlassIntensity);
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+            int blockSize = dialog.getSelectedBlockSize();
+            float intensity = dialog.getSelectedIntensity();
+
+            lastGlassBlockSize = blockSize;
+            lastGlassIntensity = intensity;
+
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+                @Override
+                protected BufferedImage doInBackground() throws Exception {
+                    BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                    GlassFilter filter = new GlassFilter(
+                            GlassFilter.GlassType.SHATTERED,
+                            blockSize,
+                            intensity
+                    );
+                    return filter.apply(input);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        BufferedImage result = get();
+                        processedImage = result;
+                        currentImage = result;
+                        showingOriginal = false;
+                        updateImageDisplay();
+                        setCursor(Cursor.getDefaultCursor());
+                    } catch (Exception e) {
+                        setCursor(Cursor.getDefaultCursor());
+                        JOptionPane.showMessageDialog(ICGFilterApp.this,
+                                "Ошибка: " + e.getMessage(),
+                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        }
+    }
+
+
+    private void applyEmbossFilter() {
+        if (originalImage == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Сначала загрузите изображение",
+                    "Предупреждение", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        EmbossDialog dialog = new EmbossDialog(this, lastEmbossDirection, lastEmbossIntensity);
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+            EmbossFilter.Direction direction = dialog.getSelectedDirection();
+            float intensity = dialog.getSelectedIntensity();
+
+            lastEmbossDirection = direction;
+            lastEmbossIntensity = intensity;
+
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+                @Override
+                protected BufferedImage doInBackground() throws Exception {
+                    BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                    EmbossFilter filter = new EmbossFilter(direction, intensity);
+                    return filter.apply(input);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        BufferedImage result = get();
+                        processedImage = result;
+                        currentImage = result;
+                        showingOriginal = false;
+                        updateImageDisplay();
+                        setCursor(Cursor.getDefaultCursor());
+                    } catch (Exception e) {
+                        setCursor(Cursor.getDefaultCursor());
+                        JOptionPane.showMessageDialog(ICGFilterApp.this,
+                                "Ошибка: " + e.getMessage(),
+                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        }
+    }
+
+    /**
+     * Применение фильтра выделения границ с диалогом
+     */
+    private void applyEdgeDetection() {
+        if (originalImage == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Сначала загрузите изображение",
+                    "Предупреждение", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        EdgeDetectionDialog dialog = new EdgeDetectionDialog(this, lastEdgeOperator, lastEdgeThreshold);
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+            EdgeDetectionFilter.Operator operator = dialog.getSelectedOperator();
+            int threshold = dialog.getSelectedThreshold();
+
+            lastEdgeOperator = operator;
+            lastEdgeThreshold = threshold;
+
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+                @Override
+                protected BufferedImage doInBackground() throws Exception {
+                    BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                    EdgeDetectionFilter filter = new EdgeDetectionFilter(operator, threshold);
+                    return filter.apply(input);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        BufferedImage result = get();
+                        processedImage = result;
+                        currentImage = result;
+                        showingOriginal = false;
+                        updateImageDisplay();
+                        setCursor(Cursor.getDefaultCursor());
+                    } catch (Exception e) {
+                        setCursor(Cursor.getDefaultCursor());
+                        JOptionPane.showMessageDialog(ICGFilterApp.this,
+                                "Ошибка: " + e.getMessage(),
+                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        }
+    }
+
+    /**
+     * Применение поворота изображения с диалогом
+     */
+    private void applyRotation() {
+        if (originalImage == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Сначала загрузите изображение",
+                    "Предупреждение", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        RotationDialog dialog = new RotationDialog(this, lastRotationAngle);
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+            double angle = dialog.getAngleValue();
+            lastRotationAngle = angle;
+
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+                @Override
+                protected BufferedImage doInBackground() throws Exception {
+                    BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                    RotationFilter filter = new RotationFilter(angle);
+                    return filter.apply(input);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        BufferedImage result = get();
+                        processedImage = result;
+                        currentImage = result;
+                        showingOriginal = false;
+                        updateImageDisplay();
+                        setCursor(Cursor.getDefaultCursor());
+                    } catch (Exception e) {
+                        setCursor(Cursor.getDefaultCursor());
+                        JOptionPane.showMessageDialog(ICGFilterApp.this,
+                                "Ошибка: " + e.getMessage(),
+                                "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        }
+    }
+
+    private void applyOrderedDithering() {
+        if (originalImage == null) {
+            JOptionPane.showMessageDialog(this, "Сначала загрузите изображение");
+            return;
+        }
+
+        OrderedDitheringDialog dialog = new OrderedDitheringDialog(
+                this, lastOrderedRed, lastOrderedGreen, lastOrderedBlue
+        );
+        dialog.setVisible(true);
+
+        if (dialog.isConfirmed()) {
+            lastOrderedRed = dialog.getRedLevels();
+            lastOrderedGreen = dialog.getGreenLevels();
+            lastOrderedBlue = dialog.getBlueLevels();
+
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+            SwingWorker<BufferedImage, Void> worker = new SwingWorker<BufferedImage, Void>() {
+                @Override
+                protected BufferedImage doInBackground() throws Exception {
+                    BufferedImage input = applyToOriginal ? originalImage : currentImage;
+                    OrderedDitheringFilter filter = new OrderedDitheringFilter(
+                            lastOrderedRed, lastOrderedGreen, lastOrderedBlue
+                    );
+                    return filter.apply(input);
+                }
+
+                @Override
+                protected void done() {
+                    try {
+                        BufferedImage result = get();
+
+
+                        processedImage = result;
+                        currentImage = result;
+                        showingOriginal = false;
+
+                        updateImageDisplay();
+                        setCursor(Cursor.getDefaultCursor());
+                    } catch (Exception e) {
+                        setCursor(Cursor.getDefaultCursor());
+                        JOptionPane.showMessageDialog(ICGFilterApp.this,
+                                "Ошибка: " + e.getMessage(), "Ошибка", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            worker.execute();
+        }
+    }
 
     public static void main(String[] args) {
         try {
