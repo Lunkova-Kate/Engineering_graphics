@@ -134,7 +134,6 @@ public class RenderPanel extends JPanel {
             drawAxes3D(g2);
         }
     }
-
     private void drawWireframe(Graphics2D g2) {
         if (segments == null || segments.isEmpty()) {
             g2.setColor(Color.BLACK);
@@ -142,18 +141,44 @@ public class RenderPanel extends JPanel {
             return;
         }
 
-        g2.setColor(Color.BLACK);
-
         double aspect = getWidth() / (double) getHeight();
         sh = sw / aspect;
 
-        Matrix4 worldToClip = buildWorldToClipMatrix();
+        Matrix4 model = buildRotationMatrix();
+        Matrix4 view = Matrix4.lookAt(pCam, pView, vUp);
+        Matrix4 projection = Matrix4.perspectiveFrustum(zn, zf, sw, sh);
 
+        Matrix4 worldToClip = projection.multiply(view).multiply(model);
+
+        double minDepth = Double.POSITIVE_INFINITY;
+        double maxDepth = Double.NEGATIVE_INFINITY;
+
+        // 1. Сначала найдём диапазон глубин в текущем кадре
+        for (Segment3D seg : segments) {
+            Point3D rp1 = model.transform(seg.p1);
+            Point3D rp2 = model.transform(seg.p2);
+
+            double depth = segmentDepth(rp1, rp2);
+
+            minDepth = Math.min(minDepth, depth);
+            maxDepth = Math.max(maxDepth, depth);
+        }
+
+        // защита от деления на ноль
+        if (maxDepth - minDepth < 1e-9) {
+            maxDepth = minDepth + 1e-9;
+        }
+
+        // 2. Рисуем отрезки с цветом по глубине
         for (Segment3D seg : segments) {
             Point p1 = project(seg.p1, worldToClip, getWidth(), getHeight());
             Point p2 = project(seg.p2, worldToClip, getWidth(), getHeight());
 
             if (p1 != null && p2 != null) {
+                Point3D rp1 = model.transform(seg.p1);
+                Point3D rp2 = model.transform(seg.p2);
+
+                g2.setColor(getDepthColor(rp1, rp2, minDepth, maxDepth));
                 g2.drawLine(p1.x, p1.y, p2.x, p2.y);
             }
         }
@@ -237,29 +262,24 @@ public class RenderPanel extends JPanel {
         g2.drawLine(pOrigin.x, pOrigin.y, pZ.x, pZ.y);
         g2.drawString("Z", pZ.x + 4, pZ.y);
     }
-    private Color getDepthColor(Point3D p1, Point3D p2, Matrix4 worldToClip) {
-        Point4D c1 = worldToClip.transform(new Point4D(p1.x, p1.y, p1.z, 1.0));
-        Point4D c2 = worldToClip.transform(new Point4D(p2.x, p2.y, p2.z, 1.0));
+    private Color getDepthColor(Point3D p1, Point3D p2, Matrix4 worldToView) {
+        Point3D v1 = worldToView.transform(p1);
+        Point3D v2 = worldToView.transform(p2);
 
-        if (Math.abs(c1.w) < 1e-9 || Math.abs(c2.w) < 1e-9) {
-            return Color.BLACK;
-        }
+        double d1 = -v1.z;
+        double d2 = -v2.z;
+        double depth = (d1 + d2) / 2.0;
 
-        double z1 = c1.z / c1.w;
-        double z2 = c2.z / c2.w;
-
-        double avgZ = (z1 + z2) / 2.0;
-
-        // avgZ обычно в районе [-1, 1], приведём к [0, 1]
-        double t = (avgZ + 1.0) / 2.0;
+        double t = (depth - zn) / (zf - zn);
         t = Math.max(0.0, Math.min(1.0, t));
 
-        // ближние темнее, дальние светлее
-        int gray = (int) Math.round(30 + 180 * t);
-        gray = Math.max(0, Math.min(255, gray));
+        int r = (int) Math.round(255 * (1.0 - t));
+        int g = 0;
+        int b = (int) Math.round(255 * t);
 
-        return new Color(gray, gray, gray);
+        return new Color(r, g, b);
     }
+
     public double getRotationX() {
         return rotationX;
     }
@@ -286,5 +306,31 @@ public class RenderPanel extends JPanel {
     public void setZn(double zn) {
         this.zn = zn;
         repaint();
+    }
+
+    private double segmentDepth(Point3D p1, Point3D p2) {
+        double mx = (p1.x + p2.x) / 2.0;
+        double my = (p1.y + p2.y) / 2.0;
+        double mz = (p1.z + p2.z) / 2.0;
+
+        double dx = mx - pCam.x;
+        double dy = my - pCam.y;
+        double dz = mz - pCam.z;
+
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private Color getDepthColor(Point3D p1, Point3D p2, double minDepth, double maxDepth) {
+        double depth = segmentDepth(p1, p2);
+
+        double t = (depth - minDepth) / (maxDepth - minDepth);
+        t = Math.max(0.0, Math.min(1.0, t));
+
+        // ближние = красные, дальние = синие
+        int r = (int) Math.round(255 * (1.0 - t));
+        int g = 0;
+        int b = (int) Math.round(255 * t);
+
+        return new Color(r, g, b);
     }
 }

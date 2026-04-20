@@ -9,17 +9,20 @@ import java.util.List;
 
 public class RevolutionBuilder {
 
-    public static List<Segment3D> buildRevolution(List<Point2D.Double> splinePoints, int m, int n, int m1) {
+    public static List<Segment3D> buildRevolution(List<Point2D.Double> splinePoints,
+                                                  List<Integer> circlePointIndices,
+                                                  int m,
+                                                  int m1) {
         List<Segment3D> segments = new ArrayList<>();
 
-        if (splinePoints == null || splinePoints.size() < 2 || m < 2 || n < 1 || m1 < 1) {
+        if (splinePoints == null || splinePoints.size() < 2 || m < 2 || m1 < 1) {
             return segments;
         }
 
         int pointCount = splinePoints.size();
         Point3D[][] surface = new Point3D[m][pointCount];
 
-        // 1. Строим M образующих
+        // 1. Строим точки поверхности (вращение)
         for (int j = 0; j < m; j++) {
             double phi = 2.0 * Math.PI * j / m;
             double cosPhi = Math.cos(phi);
@@ -27,7 +30,6 @@ public class RevolutionBuilder {
 
             for (int i = 0; i < pointCount; i++) {
                 Point2D.Double p = splinePoints.get(i);
-
                 double u = p.x;
                 double v = p.y;
 
@@ -39,32 +41,39 @@ public class RevolutionBuilder {
             }
         }
 
-        // 2. Рисуем сами образующие
+        // 2. Рисуем образующие (вдоль сплайна)
         for (int j = 0; j < m; j++) {
             for (int i = 0; i < pointCount - 1; i++) {
                 segments.add(new Segment3D(surface[j][i], surface[j][i + 1]));
             }
         }
 
-        // 3. Рисуем окружности только на концах участков B-сплайна
-        // индексы: 0, n, 2n, ...
-        for (int i = 0; i < pointCount; i += n) {
-            Point2D.Double splinePoint = splinePoints.get(i);
-            double u = splinePoint.x;
-            double v = splinePoint.y;
+        // 3. Рисуем окружности по заданным индексам
+        for (int index : circlePointIndices) {
+            if (index < 0 || index >= pointCount) {
+                continue;
+            }
 
             for (int j = 0; j < m; j++) {
                 double phi1 = 2.0 * Math.PI * j / m;
                 double phi2 = 2.0 * Math.PI * (j + 1) / m;
 
-                Point3D prev = pointOnCircle(u, v, phi1);
+                Point3D prev = pointOnCircle(
+                        splinePoints.get(index).x,
+                        splinePoints.get(index).y,
+                        phi1
+                );
 
-                // если M1 = 1, будет один отрезок прямо до соседней образующей
                 for (int k = 1; k <= m1; k++) {
                     double t = k / (double) m1;
                     double phi = phi1 + (phi2 - phi1) * t;
 
-                    Point3D curr = pointOnCircle(u, v, phi);
+                    Point3D curr = pointOnCircle(
+                            splinePoints.get(index).x,
+                            splinePoints.get(index).y,
+                            phi
+                    );
+
                     segments.add(new Segment3D(prev, curr));
                     prev = curr;
                 }

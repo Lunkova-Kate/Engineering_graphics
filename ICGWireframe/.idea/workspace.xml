@@ -4,25 +4,12 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d3813d9a-0d98-454a-bf06-557787c735f4" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/../ICGFilter/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/../ICGFilter/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ICGWireframe.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ICGWireframe.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/WireframeModel.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/builder/BSplineCalculator.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/builder/Matrix4.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/builder/Matrix4.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/builder/Normalizer.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/builder/Normalizer.java" afterDir="false" />
+    <list default="true" id="d3813d9a-0d98-454a-bf06-557787c735f4" name="Changes" comment="Почти доделала, осталось только отображение и глубину цвета">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/builder/RevolutionBuilder.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/builder/RevolutionBuilder.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/builder/WireframeBuilder.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/segment/ControlPoint2D.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/segment/Point3D.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/segment/Point4D.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/segment/Segment3D.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/model/settings/SceneSettings.java" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ui/EditorPanel.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ui/EditorPanel.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ui/MainFrame.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ui/MainFrame.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ui/RenderPanel.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ui/RenderPanel.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ui/dialog/AboutDialog.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ui/dialog/AboutDialog.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ui/dialog/SplineEditorDialog.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/ru/nsu/fit/g23210/lunkova/ui/dialog/SplineEditorDialog.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -82,6 +69,9 @@
       <recent name="$PROJECT_DIR$/src/main/resources" />
       <recent name="$PROJECT_DIR$" />
     </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$/src/main/resources" />
+    </key>
   </component>
   <component name="SharedIndexes">
     <attachedChunks>
@@ -98,6 +88,19 @@
       <option name="presentableId" value="Default" />
       <updated>1776500079924</updated>
     </task>
+    <task id="LOCAL-00001" summary="Почти доделала, осталось только отображение и глубину цвета">
+      <option name="closed" value="true" />
+      <created>1776662115356</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1776662115356</updated>
+    </task>
+    <option name="localTasksCounter" value="2" />
     <servers />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="Почти доделала, осталось только отображение и глубину цвета" />
+    <option name="LAST_COMMIT_MESSAGE" value="Почти доделала, осталось только отображение и глубину цвета" />
   </component>
 </project>

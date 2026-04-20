@@ -9,7 +9,6 @@ import ru.nsu.fit.g23210.lunkova.utils.IconLoader;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.geom.Point2D;
 import java.util.List;
 
 public class SplineEditorDialog extends JDialog {
@@ -33,6 +32,30 @@ public class SplineEditorDialog extends JDialog {
         editorPanel = new EditorPanel();
         editorPanel.setSegmentsPerSpline(n);
         add(editorPanel, BorderLayout.CENTER);
+
+        JPanel topToolsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+
+        JButton moveViewBtn = new JButton("Сбросить вид", IconLoader.loadIcon("reset.png"));
+        moveViewBtn.setToolTipText("Вернуть центр и стандартный масштаб редактора");
+        moveViewBtn.addActionListener(e -> editorPanel.resetView());
+
+        JButton normalizeBtn = new JButton("Нормализовать", IconLoader.loadIcon("normalize.png"));
+        normalizeBtn.setToolTipText("Автоматически вписать образующую в окно редактора");
+        normalizeBtn.addActionListener(e -> editorPanel.normalizeView());
+
+        JButton zoomInBtn = new JButton("+");
+        zoomInBtn.setToolTipText("Увеличить масштаб редактора");
+        zoomInBtn.addActionListener(e -> editorPanel.zoomIn());
+
+        JButton zoomOutBtn = new JButton("-");
+        zoomOutBtn.setToolTipText("Уменьшить масштаб редактора");
+        zoomOutBtn.addActionListener(e -> editorPanel.zoomOut());
+
+        topToolsPanel.add(moveViewBtn);
+        topToolsPanel.add(normalizeBtn);
+        topToolsPanel.add(zoomInBtn);
+        topToolsPanel.add(zoomOutBtn);
+        add(topToolsPanel, BorderLayout.NORTH);
 
         JPanel bottomPanel = new JPanel(new BorderLayout());
         JPanel paramsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -62,6 +85,7 @@ public class SplineEditorDialog extends JDialog {
         JButton addPointBtn = new JButton("Добавить точку", IconLoader.loadIcon("add.png"));
         addPointBtn.addActionListener(e -> {
             editorPanel.addPoint();
+            editorPanel.normalizeView();
             editorPanel.repaint();
         });
 
@@ -72,75 +96,10 @@ public class SplineEditorDialog extends JDialog {
         });
 
         JButton applyBtn = new JButton("Применить", IconLoader.loadIcon("yes.png"));
-        applyBtn.addActionListener(e -> {
-            if (!commitSpinnerEdits()) {
-                return;
-            }
-
-            int kValue = editorPanel.getControlPointCount();
-            updateKLabel();
-
-            int nValue = (Integer) nSpinner.getValue();
-            int mValue = (Integer) mSpinner.getValue();
-            int m1Value = (Integer) m1Spinner.getValue();
-
-            String error = validateParameters(kValue, nValue, mValue, m1Value);
-            if (error != null) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        error,
-                        "Ошибка параметров",
-                        JOptionPane.ERROR_MESSAGE
-                );
-                return;
-            }
-
-            editorPanel.setSegmentsPerSpline(nValue);
-
-            List<Point2D.Double> splinePoints = editorPanel.getSplinePoints();
-            List<Segment3D> segments = RevolutionBuilder.buildRevolution(splinePoints, mValue, nValue, m1Value);
-            segments = Normalizer.normalize(segments);
-
-            renderPanel.setSegments(segments);
-
-            applied = true;
-        });
+        applyBtn.addActionListener(e -> applyChanges(false));
 
         JButton okBtn = new JButton("OK");
-        okBtn.addActionListener(e -> {
-            if (!commitSpinnerEdits()) {
-                return;
-            }
-
-            int kValue = editorPanel.getControlPointCount();
-            updateKLabel();
-
-            int nValue = (Integer) nSpinner.getValue();
-            int mValue = (Integer) mSpinner.getValue();
-            int m1Value = (Integer) m1Spinner.getValue();
-
-            String error = validateParameters(kValue, nValue, mValue, m1Value);
-            if (error != null) {
-                JOptionPane.showMessageDialog(
-                        this,
-                        error,
-                        "Ошибка параметров",
-                        JOptionPane.ERROR_MESSAGE
-                );
-                return;
-            }
-
-            editorPanel.setSegmentsPerSpline(nValue);
-
-            List<Point2D.Double> splinePoints = editorPanel.getSplinePoints();
-            List<Segment3D> segments = RevolutionBuilder.buildRevolution(splinePoints, mValue, nValue, m1Value);
-            segments = Normalizer.normalize(segments);
-
-            renderPanel.setSegments(segments);
-
-            applied = true;
-            dispose();
-        });
+        okBtn.addActionListener(e -> applyChanges(true));
 
         JButton cancelBtn = new JButton("Отмена");
         cancelBtn.addActionListener(e -> dispose());
@@ -157,12 +116,58 @@ public class SplineEditorDialog extends JDialog {
 
         pack();
         setLocationRelativeTo(owner);
-        setMinimumSize(new Dimension(700, 500));
+        setMinimumSize(new Dimension(820, 560));
+    }
+
+    private void applyChanges(boolean closeOnSuccess) {
+        if (!commitSpinnerEdits()) {
+            return;
+        }
+
+        int kValue = editorPanel.getControlPointCount();
+        updateKLabel();
+
+        int nValue = (Integer) nSpinner.getValue();
+        int mValue = (Integer) mSpinner.getValue();
+        int m1Value = (Integer) m1Spinner.getValue();
+
+        String error = validateParameters(kValue, nValue, mValue, m1Value);
+        if (error != null) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    error,
+                    "Ошибка параметров",
+                    JOptionPane.ERROR_MESSAGE
+            );
+            return;
+        }
+
+        editorPanel.setSegmentsPerSpline(nValue);
+
+        ru.nsu.fit.g23210.lunkova.model.builder.BSplineResult splineResult =
+                ru.nsu.fit.g23210.lunkova.model.builder.BSplineResult
+                        .buildSpline(editorPanel.getControlPoints(), nValue);
+
+        List<Segment3D> segments = RevolutionBuilder.buildRevolution(
+                splineResult.splinePoints,
+                splineResult.sectionBoundaryIndices,
+                mValue,
+                m1Value
+        );
+        segments = Normalizer.normalize(segments);
+
+        renderPanel.setSegments(segments);
+
+        applied = true;
+        if (closeOnSuccess) {
+            dispose();
+        }
     }
 
     private void updateKLabel() {
         kLabel.setText(String.valueOf(editorPanel.getControlPointCount()));
     }
+
     private String validateParameters(int k, int n, int m, int m1) {
         if (k < 4) {
             return "K должно быть не меньше 4 (нужно минимум 4 точки для B-сплайна)";
@@ -218,4 +223,4 @@ public class SplineEditorDialog extends JDialog {
     public int getM1() {
         return (Integer) m1Spinner.getValue();
     }
-};
+}

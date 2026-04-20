@@ -1,5 +1,7 @@
 package ru.nsu.fit.g23210.lunkova.ui;
 
+import ru.nsu.fit.g23210.lunkova.model.builder.RevolutionBuilder;
+import ru.nsu.fit.g23210.lunkova.model.segment.Segment3D;
 import ru.nsu.fit.g23210.lunkova.ui.dialog.AboutDialog;
 import ru.nsu.fit.g23210.lunkova.ui.dialog.SplineEditorDialog;
 import ru.nsu.fit.g23210.lunkova.utils.IconLoader;
@@ -16,6 +18,7 @@ public class MainFrame extends JFrame {
     private int savedN = 20;
     private int savedM = 24;
     private int savedM1 = 3;
+    private JCheckBoxMenuItem axesMenuItem;
 
     private java.io.File currentSceneFile;
 
@@ -26,16 +29,20 @@ public class MainFrame extends JFrame {
         setMinimumSize(new Dimension(640, 480));
 
         renderPanel = new RenderPanel();
+
         savedControlPoints.add(new java.awt.geom.Point2D.Double(-2.0, 0.0));
         savedControlPoints.add(new java.awt.geom.Point2D.Double(-1.0, 1.0));
         savedControlPoints.add(new java.awt.geom.Point2D.Double(0.0, 0.5));
         savedControlPoints.add(new java.awt.geom.Point2D.Double(1.0, 1.5));
         savedControlPoints.add(new java.awt.geom.Point2D.Double(2.0, 0.3));
+
         add(renderPanel, BorderLayout.CENTER);
 
         initMenuBar();
         initToolBar();
 
+        // Сразу построить стартовую сцену
+        applySceneData(buildSceneData());
 
         pack();
         setLocationRelativeTo(null);
@@ -58,13 +65,14 @@ public class MainFrame extends JFrame {
         JMenu viewMenu = new JMenu("Вид");
         viewMenu.add(createMenuItem("Сбросить поворот", null, e -> resetRotation()));
 
-        JCheckBoxMenuItem axesMenuItem = new JCheckBoxMenuItem("Показать оси");
+        axesMenuItem = new JCheckBoxMenuItem("Показать оси");
         axesMenuItem.setState(true);
         axesMenuItem.addActionListener(e -> {
-            boolean selected = ((JCheckBoxMenuItem) e.getSource()).getState();
-            axesButton.setSelected(selected);
+            boolean selected = axesMenuItem.getState();
+            if (axesButton != null && axesButton.isSelected() != selected) {
+                axesButton.setSelected(selected);
+            }
             renderPanel.setShowAxes(selected);
-            renderPanel.repaint();
         });
         viewMenu.add(axesMenuItem);
 
@@ -102,9 +110,11 @@ public class MainFrame extends JFrame {
         }));
 
         axesButton = makeToggleButton("axes.png", "Показать/скрыть оси", e -> {
-            boolean selected = ((JToggleButton) e.getSource()).isSelected();
+            boolean selected = axesButton.isSelected();
+            if (axesMenuItem != null && axesMenuItem.getState() != selected) {
+                axesMenuItem.setState(selected);
+            }
             renderPanel.setShowAxes(selected);
-            renderPanel.repaint();
         });
         axesButton.setSelected(true);
         toolBar.add(axesButton);
@@ -246,17 +256,16 @@ public class MainFrame extends JFrame {
         renderPanel.setRotation(scene.rotationX, scene.rotationY, scene.rotationZ);
         renderPanel.setZn(scene.zn);
 
-        java.util.List<java.awt.geom.Point2D.Double> splinePoints =
-                new java.util.ArrayList<>();
+        ru.nsu.fit.g23210.lunkova.model.builder.BSplineResult splineResult =
+                ru.nsu.fit.g23210.lunkova.model.builder.BSplineResult
+                        .buildSpline(savedControlPoints, savedN);
 
-        EditorPanel tempEditor = new EditorPanel();
-        tempEditor.setControlPoints(savedControlPoints);
-        tempEditor.setSegmentsPerSpline(savedN);
-        splinePoints = tempEditor.getSplinePoints();
-
-        java.util.List<ru.nsu.fit.g23210.lunkova.model.segment.Segment3D> segments =
-                ru.nsu.fit.g23210.lunkova.model.builder.RevolutionBuilder.buildRevolution(
-                        splinePoints, savedM, savedN, savedM1
+        java.util.List<Segment3D> segments =
+                RevolutionBuilder.buildRevolution(
+                        splineResult.splinePoints,
+                        splineResult.sectionBoundaryIndices,
+                        savedM,
+                        savedM1
                 );
 
         segments = ru.nsu.fit.g23210.lunkova.model.builder.Normalizer.normalize(segments);
@@ -332,7 +341,21 @@ public class MainFrame extends JFrame {
     }
 
     private void openDisplaySettings() {
-        JOptionPane.showMessageDialog(this, "Настройки отображения (будет реализовано)",
-                "Информация", JOptionPane.INFORMATION_MESSAGE);
+        String input = JOptionPane.showInputDialog(
+                this,
+                "Введите zn (zoom):",
+                renderPanel.getZn()
+        );
+
+        if (input != null) {
+            try {
+                double zn = Double.parseDouble(input);
+                if (zn > 0) {
+                    renderPanel.setZn(zn);
+                }
+            } catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(this, "Неверное число");
+            }
+        }
     }
 }
