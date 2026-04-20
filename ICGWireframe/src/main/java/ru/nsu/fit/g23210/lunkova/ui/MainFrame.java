@@ -6,12 +6,19 @@ import ru.nsu.fit.g23210.lunkova.utils.IconLoader;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.event.ActionEvent;
+import java.io.File;
 
 public class MainFrame extends JFrame {
     private final RenderPanel renderPanel;
     private JToggleButton axesButton;  // кнопка-переключатель для осей
     private JButton lastPressedButton; // отслеживаем последнюю нажатую кнопку
+    private java.util.List<java.awt.geom.Point2D.Double> savedControlPoints = new java.util.ArrayList<>();
+    private int savedN = 20;
+    private int savedM = 24;
+    private int savedM1 = 3;
+
+    private java.io.File currentSceneFile;
+
 
     public MainFrame() {
         setTitle("ICG Wireframe");
@@ -19,11 +26,16 @@ public class MainFrame extends JFrame {
         setMinimumSize(new Dimension(640, 480));
 
         renderPanel = new RenderPanel();
+        savedControlPoints.add(new java.awt.geom.Point2D.Double(-2.0, 0.0));
+        savedControlPoints.add(new java.awt.geom.Point2D.Double(-1.0, 1.0));
+        savedControlPoints.add(new java.awt.geom.Point2D.Double(0.0, 0.5));
+        savedControlPoints.add(new java.awt.geom.Point2D.Double(1.0, 1.5));
+        savedControlPoints.add(new java.awt.geom.Point2D.Double(2.0, 0.3));
         add(renderPanel, BorderLayout.CENTER);
 
         initMenuBar();
         initToolBar();
-        initStatusBar();
+
 
         pack();
         setLocationRelativeTo(null);
@@ -70,7 +82,6 @@ public class MainFrame extends JFrame {
     private JMenuItem createMenuItem(String text, Icon icon, java.awt.event.ActionListener action) {
         JMenuItem item = new JMenuItem(text, icon);
         item.addActionListener(action);
-        // Добавляем визуальный эффект при наведении уже есть по умолчанию
         return item;
     }
 
@@ -79,7 +90,7 @@ public class MainFrame extends JFrame {
         toolBar.setFloatable(false);
         toolBar.setRollover(true); // Эффект при наведении
 
-        // Обычные кнопки с эффектом нажатия
+
         toolBar.add(makeButton("editor.png", "Редактор образующей", e -> {
             highlightButton((JButton) e.getSource());
             openSplineEditor();
@@ -90,7 +101,6 @@ public class MainFrame extends JFrame {
             resetRotation();
         }));
 
-        // Кнопка-переключатель для осей
         axesButton = makeToggleButton("axes.png", "Показать/скрыть оси", e -> {
             boolean selected = ((JToggleButton) e.getSource()).isSelected();
             renderPanel.setShowAxes(selected);
@@ -121,18 +131,7 @@ public class MainFrame extends JFrame {
         add(toolBar, BorderLayout.NORTH);
     }
 
-    private void initStatusBar() {
-        JPanel statusPanel = new JPanel(new BorderLayout());
-        JLabel status = new JLabel("Готов");
-        status.setBorder(BorderFactory.createEtchedBorder());
 
-        JLabel coords = new JLabel("X: 0.0  Y: 0.0  Z: 0.0  Zoom: 1.0x");
-        coords.setBorder(BorderFactory.createEtchedBorder());
-
-        statusPanel.add(status, BorderLayout.WEST);
-        statusPanel.add(coords, BorderLayout.EAST);
-        add(statusPanel, BorderLayout.SOUTH);
-    }
 
     private JButton makeButton(String iconName, String tooltip, java.awt.event.ActionListener al) {
         ImageIcon icon = IconLoader.loadIcon(iconName);
@@ -146,7 +145,6 @@ public class MainFrame extends JFrame {
         btn.addActionListener(al);
         btn.setFocusPainted(false);
 
-        // Добавляем эффект нажатия
         btn.addChangeListener(e -> {
             ButtonModel model = btn.getModel();
             if (model.isPressed()) {
@@ -172,7 +170,7 @@ public class MainFrame extends JFrame {
         btn.addActionListener(al);
         btn.setFocusPainted(false);
 
-        // Добавляем эффект выбранного состояния
+
         btn.addChangeListener(e -> {
             ButtonModel model = btn.getModel();
             if (model.isSelected()) {
@@ -186,15 +184,13 @@ public class MainFrame extends JFrame {
     }
 
     private void highlightButton(JButton button) {
-        // Сбрасываем подсветку с предыдущей кнопки
+
         if (lastPressedButton != null) {
             lastPressedButton.setBackground(UIManager.getColor("Button.background"));
         }
 
-        // Подсвечиваем текущую
         button.setBackground(new Color(255, 255, 200)); // Светло-жёлтый
 
-        // Запоминаем
         lastPressedButton = button;
 
         // Через секунду убираем подсветку
@@ -209,14 +205,81 @@ public class MainFrame extends JFrame {
     }
 
     private void openSplineEditor() {
-        SplineEditorDialog dialog = new SplineEditorDialog(this);
+        SplineEditorDialog dialog = new SplineEditorDialog(
+                this,
+                renderPanel,
+                savedControlPoints,
+                savedN,
+                savedM,
+                savedM1
+        );
+
         dialog.setVisible(true);
-        // После закрытия диалога можно обновить сцену
+
         if (dialog.isApplied()) {
-            renderPanel.updateScene();
+            savedControlPoints = dialog.getControlPoints();
+            savedN = dialog.getN();
+            savedM = dialog.getM();
+            savedM1 = dialog.getM1();
+
+            renderPanel.repaint();
         }
     }
+    private ru.nsu.fit.g23210.lunkova.utils.SceneData buildSceneData() {
+        ru.nsu.fit.g23210.lunkova.utils.SceneData scene = new ru.nsu.fit.g23210.lunkova.utils.SceneData();
+        scene.controlPoints = new java.util.ArrayList<>(savedControlPoints);
+        scene.n = savedN;
+        scene.m = savedM;
+        scene.m1 = savedM1;
+        scene.rotationX = renderPanel.getRotationX();
+        scene.rotationY = renderPanel.getRotationY();
+        scene.rotationZ = renderPanel.getRotationZ();
+        scene.zn = renderPanel.getZn();
+        return scene;
+    }
+    private void applySceneData(ru.nsu.fit.g23210.lunkova.utils.SceneData scene) {
+        savedControlPoints = new java.util.ArrayList<>(scene.controlPoints);
+        savedN = scene.n;
+        savedM = scene.m;
+        savedM1 = scene.m1;
 
+        renderPanel.setRotation(scene.rotationX, scene.rotationY, scene.rotationZ);
+        renderPanel.setZn(scene.zn);
+
+        java.util.List<java.awt.geom.Point2D.Double> splinePoints =
+                new java.util.ArrayList<>();
+
+        EditorPanel tempEditor = new EditorPanel();
+        tempEditor.setControlPoints(savedControlPoints);
+        tempEditor.setSegmentsPerSpline(savedN);
+        splinePoints = tempEditor.getSplinePoints();
+
+        java.util.List<ru.nsu.fit.g23210.lunkova.model.segment.Segment3D> segments =
+                ru.nsu.fit.g23210.lunkova.model.builder.RevolutionBuilder.buildRevolution(
+                        splinePoints, savedM, savedN, savedM1
+                );
+
+        segments = ru.nsu.fit.g23210.lunkova.model.builder.Normalizer.normalize(segments);
+        renderPanel.setSegments(segments);
+    }
+
+    private void saveFile() {
+        if (currentSceneFile == null) {
+            saveAsFile();
+            return;
+        }
+
+        try {
+            ru.nsu.fit.g23210.lunkova.utils.SceneIO.save(currentSceneFile, buildSceneData());
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Не удалось сохранить файл:\n" + e.getMessage(),
+                    "Ошибка",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
     private void resetRotation() {
         renderPanel.resetRotation();
         JOptionPane.showMessageDialog(this, "Поворот сброшен", "Информация",
@@ -224,18 +287,48 @@ public class MainFrame extends JFrame {
     }
 
     private void openFile() {
-        JOptionPane.showMessageDialog(this, "Открытие файла (будет реализовано)",
-                "Информация", JOptionPane.INFORMATION_MESSAGE);
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
+                "ICG scene (*.icg)", "icg"
+        ));
+
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            try {
+                File file = chooser.getSelectedFile();
+                ru.nsu.fit.g23210.lunkova.utils.SceneData scene =
+                        ru.nsu.fit.g23210.lunkova.utils.SceneIO.load(file);
+
+                applySceneData(scene);
+                currentSceneFile = file;   // ВАЖНО
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Некорректный файл сцены:\n" + e.getMessage(),
+                        "Ошибка",
+                        JOptionPane.ERROR_MESSAGE
+                );
+            }
+        }
     }
 
-    private void saveFile() {
-        JOptionPane.showMessageDialog(this, "Сохранение файла (будет реализовано)",
-                "Информация", JOptionPane.INFORMATION_MESSAGE);
-    }
+
 
     private void saveAsFile() {
-        JOptionPane.showMessageDialog(this, "Сохранить как... (будет реализовано)",
-                "Информация", JOptionPane.INFORMATION_MESSAGE);
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
+                "ICG scene (*.icg)", "icg"
+        ));
+
+        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File file = chooser.getSelectedFile();
+
+            if (!file.getName().toLowerCase().endsWith(".icg")) {
+                file = new File(file.getAbsolutePath() + ".icg");
+            }
+
+            currentSceneFile = file;
+            saveFile();
+        }
     }
 
     private void openDisplaySettings() {

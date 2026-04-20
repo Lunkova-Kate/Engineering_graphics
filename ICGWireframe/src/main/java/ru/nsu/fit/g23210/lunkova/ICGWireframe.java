@@ -4,7 +4,7 @@ import ru.nsu.fit.g23210.lunkova.ui.MainFrame;
 
 import javax.swing.*;
 
-public class Main {
+public class ICGWireframe {
 
     public static void main(String[] args) {
         try {

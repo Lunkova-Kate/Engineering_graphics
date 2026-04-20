@@ -4,19 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="007a4321-f53a-42b1-af47-73708a589b69" name="Changes" comment="Сделала Блюр">
-      <change afterPath="$PROJECT_DIR$/../ICGWireframe/src/main/resources/about.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../ICGWireframe/src/main/resources/editor.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../ICGWireframe/src/main/resources/no.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../ICGWireframe/src/main/resources/open.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../ICGWireframe/src/main/resources/reset.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../ICGWireframe/src/main/resources/save.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../ICGWireframe/src/main/resources/yes.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../ICGWireframe/src/main/resources/zoom-in.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/../ICGWireframe/src/main/resources/zoom-out.png" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/compiler.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/compiler.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-    </list>
+    <list default="true" id="007a4321-f53a-42b1-af47-73708a589b69" name="Changes" comment="Сделала Блюр" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -55,19 +43,19 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;Application.ICGFilterApp.executor&quot;: &quot;Run&quot;,
-    &quot;Application.ru.nsu.fit.g23210.lunkova.MainWindow.ICGFilterApp.executor&quot;: &quot;Run&quot;,
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;lab4&quot;,
-    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;/home/nekoie/workspace/Engineering_graphics/ICGFilter/src/main/resources&quot;,
-    &quot;onboarding.tips.debug.path&quot;: &quot;/home/nekoie/workspace/Engineering_graphics/ICGFilter/src/main/java/ru/nsu/fit/g23210/lunkova/Main.java&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "Application.ICGFilterApp.executor": "Run",
+    "Application.ru.nsu.fit.g23210.lunkova.MainWindow.ICGFilterApp.executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "git-widget-placeholder": "lab4",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "/home/nekoie/workspace/Engineering_graphics/ICGWireframe",
+    "onboarding.tips.debug.path": "/home/nekoie/workspace/Engineering_graphics/ICGFilter/src/main/java/ru/nsu/fit/g23210/lunkova/Main.java"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
       <recent name="$PROJECT_DIR$/src/main/resources" />
