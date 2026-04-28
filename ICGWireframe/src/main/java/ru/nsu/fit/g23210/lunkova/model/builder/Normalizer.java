@@ -22,7 +22,7 @@ public class Normalizer {
         double minZ = Double.POSITIVE_INFINITY;
         double maxZ = Double.NEGATIVE_INFINITY;
 
-        // габаритный бокс
+        // бокс
         for (Segment3D segment : segments) {
             Point3D[] points = {segment.p1, segment.p2};
 
@@ -54,10 +54,10 @@ public class Normalizer {
             return segments;
         }
 
-        //  Масштабируем так, чтобы фигура влезла в [-1;1]
+        //  чтобы фигура влезла в [-1;1]
         double scale = 2.0 / maxSize;
 
-        // Создаём новый список нормализованных сегментов
+
         for (Segment3D segment : segments) {
             Point3D np1 = normalizePoint(segment.p1, centerX, centerY, centerZ, scale);
             Point3D np2 = normalizePoint(segment.p2, centerX, centerY, centerZ, scale);

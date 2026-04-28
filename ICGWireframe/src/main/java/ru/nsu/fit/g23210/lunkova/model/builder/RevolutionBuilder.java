@@ -22,7 +22,7 @@ public class RevolutionBuilder {
         int pointCount = splinePoints.size();
         Point3D[][] surface = new Point3D[m][pointCount];
 
-        // 1. Строим точки поверхности (вращение)
+
         for (int j = 0; j < m; j++) {
             double phi = 2.0 * Math.PI * j / m;
             double cosPhi = Math.cos(phi);
@@ -41,14 +41,14 @@ public class RevolutionBuilder {
             }
         }
 
-        // 2. Рисуем образующие (вдоль сплайна)
+
         for (int j = 0; j < m; j++) {
             for (int i = 0; i < pointCount - 1; i++) {
                 segments.add(new Segment3D(surface[j][i], surface[j][i + 1]));
             }
         }
 
-        // 3. Рисуем окружности по заданным индексам
+        //  Рисуем окружности по индексам
         for (int index : circlePointIndices) {
             if (index < 0 || index >= pointCount) {
                 continue;

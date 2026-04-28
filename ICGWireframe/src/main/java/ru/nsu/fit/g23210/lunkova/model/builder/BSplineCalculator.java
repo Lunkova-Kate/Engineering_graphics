@@ -23,9 +23,8 @@ public class BSplineCalculator {
             Point2D.Double p2 = controlPoints.get(i + 1);
             Point2D.Double p3 = controlPoints.get(i + 2);
 
-            int startJ = (i == 1) ? 0 : 1; // не дублировать общую точку стыка
 
-            for (int j = startJ; j <= segmentsPerSpline; j++) {
+            for (int j = 0; j <= segmentsPerSpline; j++) {
                 double t = j / (double) segmentsPerSpline;
                 splinePoints.add(splinePoint(t, p0, p1, p2, p3));
             }
